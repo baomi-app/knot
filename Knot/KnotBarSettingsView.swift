@@ -35,16 +35,16 @@ struct KnotBarSettingsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Toggle("Automatically hide items after", isOn: Binding(
-                            get: { store.isAutoHide }, set: store.setAutoHide
+                            get: { store.isAutoHide }, set: { store.setAutoHide($0) }
                         ))
                         Stepper("\(Int(store.autoHideDelay)) seconds", value: Binding(
-                            get: { store.autoHideDelay }, set: store.setAutoHideDelay
+                            get: { store.autoHideDelay }, set: { store.setAutoHideDelay($0) }
                         ), in: 3...60, step: 1)
                         .monospacedDigit()
                         .disabled(!store.isAutoHide)
                     }
                     Toggle("Reveal items when hovering over the menu bar", isOn: Binding(
-                        get: { store.revealOnHover }, set: store.setRevealOnHover
+                        get: { store.revealOnHover }, set: { store.setRevealOnHover($0) }
                     ))
                 }
                 .disabled(!store.isEnabled)

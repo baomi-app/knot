@@ -39,11 +39,11 @@ struct UpdateSettingsView: View {
                 Divider()
                 Toggle("Automatically check for updates", isOn: Binding(
                     get: { updater.automaticChecksEnabled },
-                    set: updater.setAutomaticChecksEnabled
+                    set: { updater.setAutomaticChecksEnabled($0) }
                 ))
                 Toggle("Download updates automatically", isOn: Binding(
                     get: { updater.automaticDownloadsEnabled },
-                    set: updater.setAutomaticDownloadsEnabled
+                    set: { updater.setAutomaticDownloadsEnabled($0) }
                 ))
                 .disabled(!updater.automaticChecksEnabled)
 
