@@ -43,7 +43,7 @@ Knot is not App Sandbox-enabled; its data is not stored in an app container.
 | Saved screenshots | The folder chosen in Capture settings; default `~/Pictures/Knot Captures` when saving is enabled; files are not encrypted by Knot |
 | Clipboard encryption key | Keychain service `app.baomi.knot.clipboard.v2`, account `history-key` |
 
-**Clear Clipboard History removes the active archive but deliberately preserves any recovery copies.** Recovery copies are created to protect unreadable data before replacement and have no automatic expiry. **Clear Capture History removes the index, not screenshot files.** Neither operation is a secure erase of disk blocks or external backups, and clearing history does not clear the current system clipboard.
+Search for **Clear Clipboard History** or choose **Settings → Clipboard → Clear History**. Confirming removes all entries, including pinned items, and the active archive. Recovery copies are kept. They protect unreadable data before replacement and have no automatic expiry. **Clear Capture History** removes only the index and keeps the screenshot files. Neither operation securely erases disk blocks or external backups, and clearing history leaves the current system clipboard unchanged.
 
 To remove remaining local data:
 

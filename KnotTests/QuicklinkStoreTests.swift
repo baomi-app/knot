@@ -2,6 +2,52 @@ import Foundation
 import XCTest
 
 final class QuicklinkStoreTests: XCTestCase {
+    func testFileSearchPrefixRequiresTheWholeKeywordAndSpace() {
+        XCTAssertEqual(FileSearchCommand.term(in: "FILE  中文 "), "中文")
+        XCTAssertEqual(FileSearchCommand.term(in: "file "), "")
+        XCTAssertNil(FileSearchCommand.term(in: "file2 hello"))
+        XCTAssertNil(FileSearchCommand.term(in: "profile hello"))
+    }
+
+    @MainActor
+    func testFileKeywordIsReservedForEditingAndImport() throws {
+        try withStorage { url in
+            let store = QuicklinkStore(storageURL: url)
+            let existing = try XCTUnwrap(store.links.first)
+            let template = "https://example.com/?q={query}"
+            XCTAssertFalse(store.update(id: existing.id, title: "Search", urlTemplate: template, keyword: " FiLe "))
+            XCTAssertEqual(store.links.first, existing)
+            let imported = [
+                Quicklink(title: "Reserved", urlTemplate: template, keyword: "FILE"),
+                Quicklink(title: "Allowed", urlTemplate: template, keyword: "files")
+            ]
+            let data = try JSONEncoder().encode(QuicklinkTransferDocument(
+                format: "knot.quicklinks", version: 1, links: imported
+            ))
+            XCTAssertEqual(store.importData(data), QuicklinkImportResult(imported: 1, skipped: 1))
+            XCTAssertTrue(store.links.contains(imported[1]))
+        }
+    }
+
+    @MainActor
+    func testLegacyFileKeywordMigratesOnceToAnUnusedKeywordWithoutLosingIdentity() throws {
+        try withStorage { url in
+            let link = Quicklink(title: "Files", urlTemplate: "https://example.com/?q={query}", keyword: "file")
+            let other = Quicklink(title: "Other", urlTemplate: "https://example.org", keyword: "FILE2")
+            try JSONEncoder().encode([link, other]).write(to: url)
+            let store = QuicklinkStore(storageURL: url)
+            let renamed = try XCTUnwrap(store.links.first)
+            XCTAssertEqual(renamed.id, link.id)
+            XCTAssertEqual(renamed.urlTemplate, link.urlTemplate)
+            XCTAssertEqual(renamed.keyword, "file3")
+            XCTAssertEqual(store.links.last, other)
+            XCTAssertNotNil(store.persistenceMessage)
+            let reloaded = QuicklinkStore(storageURL: url)
+            XCTAssertEqual(reloaded.links, store.links)
+            XCTAssertNil(reloaded.persistenceMessage)
+        }
+    }
+
     @MainActor
     func testDefaultsAreCreatedOnlyWhenFileIsMissing() throws {
         try withStorage { url in

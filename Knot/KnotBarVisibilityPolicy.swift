@@ -14,6 +14,22 @@ struct KnotBarVisibilityPolicy: Equatable, Sendable {
             .union([ownBundleIdentifier, "com.apple.systemuiserver"])
     }
 
+    /// AX may report an item half-way across the chevron during layout.
+    /// A bundle can have multiple icons and the system hides all of them.
+    static func hiddenBundles(in groups: [(String, CGRect)], boundaryX: CGFloat) -> Set<String> {
+        var left = Set<String>()
+        var visible = Set<String>()
+        for (bundleID, frame) in groups {
+            // Allow one point for rounding between adjacent status items.
+            if !frame.isEmpty, frame.minX < boundaryX - 1, frame.maxX <= boundaryX + 1 {
+                left.insert(bundleID)
+            } else {
+                visible.insert(bundleID)
+            }
+        }
+        return left.subtracting(visible)
+    }
+
     func updatingRunningApplications(
         _ bundleIdentifiers: Set<String>,
         newlyHidden: Set<String> = []

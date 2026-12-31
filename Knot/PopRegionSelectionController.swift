@@ -13,18 +13,9 @@ struct SnapWindow {
 
 /// Unified capture selection overlay (covers every screen).
 ///
-/// The screen is FROZEN: on the hotkey we grab each display with CGDisplayCreateImage and
-/// show it dimmed. The grab matches the display's tone-mapping (no gray) and runs before we
-/// take focus (transient UI like Spotlight stays in the shot). The overlay is a
-/// non-activating panel, so it takes keyboard without activating the app — forcing
-/// activation flashed the screen on both show and dismiss.
+/// Freeze every screen before displaying the non-activating selection panels.
+/// The streams stay alive until the selection and annotation windows close.
 ///
-/// KNOWN UNSOLVED: on a Liquid Retina XDR (HDR/EDR) display, the capture itself makes the
-/// display briefly drop EDR headroom — a flash on show. Confirmed it's the capture (no
-/// capture = no flash; every capture API flashes). macOS's own *continuous* screen
-/// recording doesn't flash, so the lead is a kept-alive SCStream you read frames from
-/// (never a one-shot grab, never stop mid-session) — untested here; loose ends are the
-/// HDR→CGImage colour (to avoid a gray wash) and a possible flash when the stream stops.
 /// - Hover: highlight the window under the cursor
 /// - Click: capture the hit window (cropped from the frozen snapshot)
 /// - Drag: region capture
@@ -43,20 +34,23 @@ final class RegionSelectionController {
     static let shared = RegionSelectionController()
 
     private var windows: [SelectionWindow] = []
+    private var preparing = false
     private var keyMonitor: Any?
 
     func begin(_ completion: @escaping (CaptureIntent, NSScreen) -> Void) {
-        guard windows.isEmpty else {
-            completion(.cancel, NSScreen.main ?? NSScreen.screens[0])
+        let screens = NSScreen.screens
+        guard let fallbackScreen = screens.first else { return }
+        guard windows.isEmpty, !preparing else {
+            completion(.cancel, fallbackScreen)
             return
         }
 
-        // Start continuous screen capture and concurrently load the window list.
-        // Overlays are presented only once both are ready, eliminating all race conditions!
-        Task { [weak self] in
+        // A second hotkey can arrive before the first overlay exists.
+        preparing = true
+        let displays = screens.map { ScreenStreamCapturer.Display($0) }
+        Task {
+            defer { preparing = false }
             do {
-                async let shotsTask = self?.captureShots() ?? [:]
-                
                 async let candidatesTask: [SnapWindow] = {
                     let opts: CGWindowListOption = [.optionOnScreenOnly]
                     guard let list = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else {
@@ -112,14 +106,17 @@ final class RegionSelectionController {
                     return candidates
                 }()
                 
-                let (shots, candidates) = try await (shotsTask, candidatesTask)
-                
-                guard let self else { return }
-                self.present(shots: shots, candidates: candidates, completion: completion)
-                
+                let shots = try await captureShots(on: displays)
+                let candidates = await candidatesTask
+                guard NSScreen.screens.map({ ScreenStreamCapturer.Display($0) }) == displays else {
+                    ScreenStreamCapturer.shared.stopImmediately()
+                    throw CaptureError.noDisplay
+                }
+                present(screens: screens, shots: shots, candidates: candidates, completion: completion)
             } catch {
                 NSLog("[Pop] Failed to initialize capture session: \(error)")
-                completion(.cancel, NSScreen.main ?? NSScreen.screens[0])
+                Toast.show(String(localized: "截图失败，请重试"))
+                completion(.cancel, fallbackScreen)
             }
         }
     }
@@ -148,7 +145,8 @@ final class RegionSelectionController {
         return map
     }
 
-    private func present(shots: [CGDirectDisplayID: CGImage],
+    private func present(screens: [NSScreen],
+                         shots: [CGDirectDisplayID: CGImage],
                          candidates: [SnapWindow],
                          completion: @escaping (CaptureIntent, NSScreen) -> Void) {
         let finish: (CaptureIntent, NSScreen) -> Void = { [weak self] intent, screen in
@@ -164,9 +162,8 @@ final class RegionSelectionController {
             }
         }
 
-        // Windows open dimming the LIVE screen (snapshot nil); applyFreeze() swaps the
-        // frozen still in once the behind-the-dim capture lands.
-        for screen in NSScreen.screens {
+        guard let fallbackScreen = screens.first else { return }
+        for screen in screens {
             let win = SelectionWindow(screen: screen, candidates: candidates, snapshot: shots[screen.displayID])
             win.onIntent = { intent in finish(intent, screen) }
             windows.append(win)
@@ -176,12 +173,12 @@ final class RegionSelectionController {
             guard let self, !self.windows.isEmpty else { return event }
             switch Int(event.keyCode) {
             case kVK_Escape:
-                finish(.cancel, NSScreen.main ?? NSScreen.screens[0])
+                finish(.cancel, fallbackScreen)
                 return nil
             case kVK_Return, kVK_ANSI_KeypadEnter:
                 // Full screen also opens the in-place annotation editor (rect = the whole
                 // screen under the cursor), matching region and window capture.
-                let screen = self.screenUnderCursor()
+                let screen = screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? fallbackScreen
                 if let img = self.snapshot(for: screen) {
                     finish(.region(image: img, rectGlobal: screen.frame), screen)
                 } else {
@@ -224,33 +221,16 @@ final class RegionSelectionController {
         ScreenStreamCapturer.shared.stopDeferred()
     }
 
-    private func captureShots() async throws -> [CGDirectDisplayID: CGImage] {
+    private func captureShots(on displays: [ScreenStreamCapturer.Display]) async throws -> [CGDirectDisplayID: CGImage] {
         if HotkeyStore.shared.modernEngine {
-            return try await withCheckedThrowingContinuation { continuation in
-                var shots: [CGDirectDisplayID: CGImage] = [:]
-                let screens = NSScreen.screens
-                Task {
-                    do {
-                        try await ScreenStreamCapturer.shared.start(on: screens) { displayID, cgImage in
-                            shots[displayID] = cgImage
-                            if shots.count == screens.count {
-                                continuation.resume(returning: shots)
-                            }
-                        }
-                    } catch {
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
-        } else {
-            var shots: [CGDirectDisplayID: CGImage] = [:]
-            for screen in NSScreen.screens {
-                if let img = CGDisplayCreateImage(screen.displayID) {
-                    shots[screen.displayID] = img
-                }
-            }
-            return shots
+            return try await ScreenStreamCapturer.shared.capture(on: displays)
         }
+        var shots: [CGDirectDisplayID: CGImage] = [:]
+        for display in displays {
+            guard let image = CGDisplayCreateImage(display.id) else { throw CaptureError.noDisplay }
+            shots[display.id] = image
+        }
+        return shots
     }
 
     /// Keep the overlay windows visible (they keep dimming the screen behind the
@@ -282,11 +262,6 @@ final class RegionSelectionController {
     /// Re-show the overlay windows after `hide()`.
     func unhide() {
         for win in windows { win.orderFrontRegardless() }
-    }
-
-    private func screenUnderCursor() -> NSScreen {
-        let p = NSEvent.mouseLocation
-        return NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main ?? NSScreen.screens[0]
     }
 }
 
@@ -658,7 +633,7 @@ final class SelectionView: NSView {
     private func topmostWindow(atLocal localPoint: NSPoint) -> (SnapWindow, NSRect)? {
         guard let win = window else { return nil }
         let globalPoint = win.convertPoint(toScreen: localPoint)
-        let primary = Self.primaryScreen()
+        let primary = NSScreen.screens.first { $0.frame.origin == .zero } ?? NSScreen.main ?? screen
         let cgPoint = CGPoint(x: globalPoint.x, y: primary.frame.maxY - globalPoint.y)
         // `candidates` was sorted into true front-to-back z-order in begin(), so the first
         // window that contains the point is the frontmost one actually visible there. This
@@ -676,13 +651,6 @@ final class SelectionView: NSView {
         let winRect = win.convertFromScreen(nsRect)
         let viewRect = convert(winRect, from: nil)
         return (hit, viewRect)
-    }
-
-    /// The screen whose origin is the CG coordinate origin (NSScreen frame.origin == .zero).
-    private static func primaryScreen() -> NSScreen {
-        NSScreen.screens.first(where: { $0.frame.origin == .zero })
-            ?? NSScreen.main
-            ?? NSScreen.screens[0]
     }
 
     override func draw(_ dirtyRect: NSRect) {

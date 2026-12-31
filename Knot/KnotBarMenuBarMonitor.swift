@@ -8,6 +8,7 @@ final class KnotBarMenuBarMonitor {
         var debounce: TimeInterval = 0.2
         var retries: [TimeInterval] = [0.5, 1.5, 3, 5, 10]
         var fallback: TimeInterval = 30
+        var initialRetries = 3
     }
 
     private(set) var isRunning = false
@@ -20,6 +21,7 @@ final class KnotBarMenuBarMonitor {
     private var isReading = false
     private var needsRead = false
     private var revision: UInt64 = 0
+    private var initialRetriesLeft = 0
 
     init(
         timing: Timing = Timing(),
@@ -34,6 +36,7 @@ final class KnotBarMenuBarMonitor {
     func start() {
         guard !isRunning else { return }
         isRunning = true
+        initialRetriesLeft = timing.initialRetries
         let timer = Timer(timeInterval: timing.fallback, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.enqueueRead() }
         }
@@ -98,7 +101,15 @@ final class KnotBarMenuBarMonitor {
         let snapshot = await read()
         isReading = false
         if isRunning, revision == readRevision {
-            onRead(snapshot)
+            // MenuBarAgent can briefly omit our button while the bar is
+            // settling. A single miss must not cancel the whole retry burst.
+            if snapshot == nil, initialRetriesLeft > 0 {
+                initialRetriesLeft -= 1
+                needsRead = true
+            } else {
+                initialRetriesLeft = 0
+                onRead(snapshot)
+            }
         }
         if needsRead { enqueueRead() }
     }

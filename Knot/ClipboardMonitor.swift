@@ -64,19 +64,26 @@ final class ClipboardMonitor {
         timer = nil
     }
 
-    func clear() {
-        entries.removeAll()
-        store.clear()
+    @discardableResult
+    func clear() -> Bool {
+        let cleared = store.clear()
+        if cleared {
+            entries.removeAll()
+            // Leave the system pasteboard untouched and don't immediately
+            // re-import a copy that arrived before the user confirmed.
+            lastChangeCount = pasteboard.changeCount
+        }
         onChange?()
+        return cleared
     }
 
     func pollNow() {
         readPasteboard()
     }
 
-    @discardableResult
-    func writeToPasteboard(entryID: UUID) -> Bool {
-        guard let entry = entries.first(where: { $0.id == entryID }) else { return false }
+    /// Return the generation written here, before requesting focus or permissions.
+    func writeToPasteboard(entryID: UUID) -> Int? {
+        guard let entry = entries.first(where: { $0.id == entryID }) else { return nil }
         pasteboard.clearContents()
 
         let succeeded: Bool
@@ -91,7 +98,7 @@ final class ClipboardMonitor {
         }
 
         lastChangeCount = pasteboard.changeCount
-        return succeeded
+        return succeeded ? lastChangeCount : nil
     }
 
     func togglePinned(entryID: UUID) {
@@ -172,7 +179,7 @@ final class ClipboardMonitor {
             ) ?? .distantPast
             entries.removeAll { !$0.isPinned && $0.copiedAt < cutoff }
         }
-        entries.removeAll(where: shouldExclude)
+        entries.removeAll { shouldExclude($0) }
         let pinned = entries.filter(\.isPinned).sorted { $0.copiedAt > $1.copiedAt }
         let regularLimit = max(0, settings.historyLimit - pinned.count)
         let regular = entries

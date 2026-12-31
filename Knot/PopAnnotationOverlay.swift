@@ -26,8 +26,7 @@ final class OverlayModel: ObservableObject {
     @Published var tool: AnnoKind = .move   // default to move, so a fresh capture can be repositioned right away
     @Published var color: Color = Palette.red
     @Published var lineWidth: CGFloat = 4
-    @Published var recognizedText: String? = nil
-    @Published var isRecognizing: Bool = false
+    @Published var ocr = AnnotationOCRState()
 
     // Wired by the controller to the canvas / completion logic.
     var onUndo: () -> Void = {}
@@ -142,22 +141,20 @@ struct AnnotationToolbar: View {
             .buttonStyle(.plain)
             .help(String(localized: "清空"))
             Button(action: {
-                if model.recognizedText != nil {
+                if model.ocr.text != nil {
                     showOCRHUD.toggle()
-                } else if !model.isRecognizing {
-                    model.recognizedText = nil
-                    model.isRecognizing = true
+                } else if !model.ocr.isRecognizing {
                     model.onOCR?()
                 }
             }) {
                 HStack {
-                    if model.isRecognizing {
+                    if model.ocr.isRecognizing {
                         ProgressView()
                             .controlSize(.small)
                             .scaleEffect(0.7)
                     } else {
                         Image(systemName: "text.viewfinder")
-                            .foregroundStyle(model.recognizedText != nil ? Brand.cornYellow : .white.opacity(0.85))
+                            .foregroundStyle(model.ocr.text != nil ? Brand.cornYellow : .white.opacity(0.85))
                     }
                 }
                 .frame(width: 24, height: 24)
@@ -168,9 +165,10 @@ struct AnnotationToolbar: View {
             .popover(isPresented: $showOCRHUD, arrowEdge: .bottom) {
                 OCRHUDView(
                     isPresented: $showOCRHUD,
-                    text: model.recognizedText ?? "",
+                    text: model.ocr.text ?? "",
                     onCopy: {
-                        ClipboardService.copyText(model.recognizedText ?? "")
+                        guard let text = model.ocr.text else { return }
+                        ClipboardService.copyText(text)
                         Toast.show(String(localized: "文本已识别并复制"))
                     }
                 )
@@ -210,10 +208,8 @@ struct AnnotationToolbar: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.16)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.08)))
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-        .onChange(of: model.recognizedText) { _, newValue in
-            if newValue != nil {
-                showOCRHUD = true
-            }
+        .onChange(of: model.ocr.text) { _, newValue in
+            showOCRHUD = newValue != nil
         }
     }
 
@@ -454,8 +450,14 @@ final class AnnotationCanvasView: NSView {
         finalRect.size.width = max(16, finalRect.size.width)
         finalRect.size.height = max(16, finalRect.size.height)
         
+        guard finalRect != selRect else { return }
+        let newCG = crop(finalRect)
+        // If a drag has left the snapshot, keep the last valid selection
+        // together with its image. OCR must never run on a different crop.
+        guard newCG != nil || fullScreenSnapshot == nil else { return }
+        invalidateOCR()
         self.selRect = finalRect
-        if let newCG = crop(finalRect) {
+        if let newCG {
             self.baseCG = newCG
             self.baseImage = NSImage(cgImage: newCG, size: selRect.size)
             if let px = Pixelator.pixelate(newCG) {
@@ -503,60 +505,32 @@ final class AnnotationCanvasView: NSView {
         needsDisplay = true
     }
 
+    func invalidateOCR() {
+        guard let model, model.ocr.isRecognizing || model.ocr.text != nil else { return }
+        model.ocr.invalidate()
+    }
+
     func performOCR() {
-        let cgImage = self.baseCG
-        guard let m = model else { return }
-        m.recognizedText = nil
-        m.isRecognizing = true
-        
-        Task(priority: .userInitiated) {
-            let requestHandler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-            let request = VNRecognizeTextRequest { request, error in
-                if let error = error {
-                    NSLog("[Pop OCR] Text recognition failed: \(error)")
-                    Task { @MainActor in
-                        m.isRecognizing = false
-                        Toast.show(String(localized: "识别失败"))
-                    }
-                    return
-                }
-                
-                guard let observations = request.results as? [VNRecognizedTextObservation] else {
-                    Task { @MainActor in
-                        m.isRecognizing = false
-                        Toast.show(String(localized: "未检测到文本"))
-                    }
-                    return
-                }
-                
-                let recognizedStrings = observations.compactMap { observation in
-                    observation.topCandidates(1).first?.string
-                }
-                
-                let fullText = recognizedStrings.joined(separator: "\n")
-                
-                Task { @MainActor in
-                    m.isRecognizing = false
-                    if fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Toast.show(String(localized: "未检测到文本"))
-                    } else {
-                        m.recognizedText = fullText
-                    }
-                }
-            }
-            
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.recognitionLanguages = ["zh-Hans", "en-US"]
-            
+        guard let model, !model.ocr.isRecognizing else { return }
+        let id = model.ocr.begin()
+        let image = baseCG
+        Task { [weak model] in
             do {
-                try requestHandler.perform([request])
+                let text = try await Task.detached(priority: .userInitiated) {
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.usesLanguageCorrection = true
+                    request.recognitionLanguages = ["zh-Hans", "en-US"]
+                    try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+                    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                        .joined(separator: "\n")
+                }.value
+                guard let model, model.ocr.finish(id, text: text) else { return }
+                if model.ocr.text == nil { Toast.show(String(localized: "未检测到文本")) }
             } catch {
+                guard let model, model.ocr.finish(id, text: nil) else { return }
                 NSLog("[Pop OCR] Failed to execute OCR request: \(error)")
-                Task { @MainActor in
-                    m.isRecognizing = false
-                    Toast.show(String(localized: "识别失败"))
-                }
+                Toast.show(String(localized: "识别失败"))
             }
         }
     }
@@ -1084,6 +1058,7 @@ final class AnnotationOverlayController {
     /// overlay (the frozen/dimmed backdrop) untouched.
     private func teardownAnnotation() {
         if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
+        canvas?.invalidateOCR()
         window?.orderOut(nil)
         window = nil
         canvas = nil

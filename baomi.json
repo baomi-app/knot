@@ -1,8 +1,8 @@
 {
   "name": "Knot",
   "status": "beta",
-  "version": "0.1.1",
-  "build": 2,
+  "version": "0.1.15",
+  "build": 24,
   "icon": "Assets/Knot-AppIcon-source.png",
   "accent": { "from": "#25272b", "to": "#2563eb" },
   "platform": { "en": "macOS 14+", "zh": "macOS 14+" },

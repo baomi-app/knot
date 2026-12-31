@@ -1,4 +1,29 @@
+import AppKit
 import SwiftUI
+
+@MainActor
+enum ClipboardHistoryConfirmation {
+    static func show() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Clear Clipboard History?"
+        alert.informativeText = "This removes all history, including pinned items. Your current system clipboard and any recovery copies are kept."
+        // Return may still be repeating from the command panel. Cancel is
+        // deliberately the default, and clearing requires an explicit choice.
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Clear History").hasDestructiveAction = true
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+
+        let monitor = ClipboardMonitor.shared
+        if !monitor.clear() {
+            let failure = NSAlert()
+            failure.alertStyle = .warning
+            failure.messageText = "Couldn’t clear clipboard history"
+            failure.informativeText = monitor.persistenceMessage ?? "Please try again."
+            failure.runModal()
+        }
+    }
+}
 
 struct ClipboardSettingsView: View {
     @ObservedObject var store: ClipboardSettingsStore
@@ -7,9 +32,15 @@ struct ClipboardSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Clipboard History")
-                    .font(.title2.weight(.semibold))
-                Text("History stays encrypted on this Mac. Excluded apps are never recorded.")
+                HStack {
+                    Text("Clipboard History")
+                        .font(.title2.weight(.semibold))
+                    Spacer()
+                    Button("Clear History…", role: .destructive) {
+                        ClipboardHistoryConfirmation.show()
+                    }
+                }
+                Text("History is encrypted on this Mac. Exclusions use the app active when Knot reads the clipboard.")
                     .foregroundStyle(.secondary)
             }
 

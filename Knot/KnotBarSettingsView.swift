@@ -5,7 +5,7 @@ struct KnotBarSettingsView: View {
     @ObservedObject private var controller = KnotBarController.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Knot Bar")
                     .font(.title2.weight(.semibold))
@@ -20,25 +20,42 @@ struct KnotBarSettingsView: View {
                 Divider()
 
                 HStack(spacing: 12) {
-                    Label(
-                        controller.isCollapsed && store.isEnabled ? "Items hidden" : "Items visible",
-                        systemImage: controller.isCollapsed && store.isEnabled ? "eye.slash" : "eye"
-                    )
-                    .foregroundStyle(.secondary)
+                    Label(stateTitle, systemImage: controller.isCollapsed ? "eye.slash" : "eye")
+                        .foregroundStyle(.secondary)
 
                     Spacer()
 
-                    Button(controller.isCollapsed ? "Reveal Items" : "Hide Items") {
+                    Button(controller.willReveal ? "Reveal Items" : "Hide Items") {
                         controller.toggle()
                     }
                     .disabled(!store.isEnabled)
                 }
+
+                Divider()
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Toggle("Automatically hide items after", isOn: Binding(
+                            get: { store.isAutoHide }, set: store.setAutoHide
+                        ))
+                        Stepper("\(Int(store.autoHideDelay)) seconds", value: Binding(
+                            get: { store.autoHideDelay }, set: store.setAutoHideDelay
+                        ), in: 3...60, step: 1)
+                        .monospacedDigit()
+                        .disabled(!store.isAutoHide)
+                    }
+                    Toggle("Reveal items when hovering over the menu bar", isOn: Binding(
+                        get: { store.revealOnHover }, set: store.setRevealOnHover
+                    ))
+                }
+                .disabled(!store.isEnabled)
             }
             .padding(16)
             .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
 
             Label {
-                Text("Hold ⌘ and drag items you want to hide to the left of Knot Bar’s separator. Keep the chevron on the right.")
+                Text(controller.usesMacOS27Compatibility
+                     ? "Hold ⌘ and drag items you want to hide to the left of Knot Bar’s chevron."
+                     : "Hold ⌘ and drag items you want to hide to the left of Knot Bar’s separator. Keep the chevron on the right.")
             } icon: {
                 Image(systemName: "command")
             }
@@ -59,6 +76,14 @@ struct KnotBarSettingsView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var stateTitle: String {
+        switch controller.state {
+        case .revealed: "Items visible"
+        case .collapsing: "Hiding items…"
+        case .collapsed: "Items hidden"
+        }
     }
 
     private var enabledBinding: Binding<Bool> {

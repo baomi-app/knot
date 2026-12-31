@@ -1,7 +1,22 @@
 import Combine
+import Foundation
 import XCTest
 
 final class KnotBarVisibilityPolicyTests: XCTestCase {
+    func testOverlappingEmptyAndSplitGroupsAreNotClassifiedAsHidden() {
+        let groups: [(String, CGRect)] = [
+            ("left", CGRect(x: 50, y: 0, width: 20, height: 24)),
+            ("adjacent", CGRect(x: 76, y: 0, width: 24.5, height: 24)),
+            ("moving", CGRect(x: 90, y: 0, width: 24, height: 24)),
+            ("empty", .zero),
+            ("split", CGRect(x: 10, y: 0, width: 20, height: 24)),
+            ("split", CGRect(x: 130, y: 0, width: 20, height: 24)),
+            ("unstable", CGRect(x: 30, y: 0, width: 20, height: 24)),
+            ("unstable", CGRect(x: 92, y: 0, width: 20, height: 24))
+        ]
+        XCTAssertEqual(KnotBarVisibilityPolicy.hiddenBundles(in: groups, boundaryX: 100), ["left", "adjacent"])
+    }
+
     private let ownBundleIdentifier = "app.baomi.knot"
 
     func testNewApplicationIsAllowedUntilItsMenuBarPlacementIsKnown() {

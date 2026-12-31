@@ -6,6 +6,104 @@ import XCTest
 final class ClipboardHistoryTests: XCTestCase {
     private let key = SymmetricKey(data: Data(repeating: 7, count: 32))
 
+    func testPasteRequiresTheSameLiveForegroundProcessAndClipboardGeneration() {
+        func decision(
+            frontmost: pid_t?, target: pid_t = 42, terminated: Bool = false, change: Int = 7
+        ) -> ClipboardPasteTarget.Decision {
+            ClipboardPasteTarget(pid: target, changeCount: 7).decision(
+                frontmostPID: frontmost, knotPID: 1, isTerminated: terminated, changeCount: change
+            )
+        }
+        XCTAssertEqual(decision(frontmost: 42), .paste)
+        XCTAssertEqual(decision(frontmost: 1), .wait)
+        XCTAssertEqual(decision(frontmost: nil), .wait)
+        XCTAssertEqual(decision(frontmost: 43), .cancel)
+        XCTAssertEqual(decision(frontmost: 42, terminated: true), .cancel)
+        XCTAssertEqual(decision(frontmost: 42, change: 8), .cancel)
+        XCTAssertEqual(decision(frontmost: 1, change: 8), .cancel)
+        XCTAssertEqual(decision(frontmost: 1, target: 1), .cancel)
+        XCTAssertEqual(decision(frontmost: -1, target: -1), .cancel)
+    }
+
+    func testWritingAHistoryItemReturnsItsPasteboardGeneration() throws {
+        try withTemporaryDirectory { directory in
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            let monitor = ClipboardMonitor(
+                pasteboard: pasteboard, store: makeStore(at: directory.appendingPathComponent("history.bin"))
+            )
+            XCTAssertTrue(ClipboardService.copyText("Selected", to: pasteboard, monitor: monitor))
+            let entry = try XCTUnwrap(monitor.entries.first)
+            let generation = try XCTUnwrap(monitor.writeToPasteboard(entryID: entry.id))
+            XCTAssertEqual(generation, pasteboard.changeCount)
+            XCTAssertEqual(pasteboard.string(forType: .string), "Selected")
+            pasteboard.clearContents()
+            XCTAssertNotEqual(generation, pasteboard.changeCount)
+            XCTAssertNil(monitor.writeToPasteboard(entryID: UUID()))
+        }
+    }
+
+    func testClearingHistoryRemovesPinsButLeavesTheSystemClipboardAndRecoveryCopies() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("history.bin")
+            let original = Data("unreadable".utf8)
+            try original.write(to: url)
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            let store = makeStore(at: url)
+            let monitor = ClipboardMonitor(pasteboard: pasteboard, store: store)
+            monitor.start()
+            defer { monitor.stop() }
+            XCTAssertTrue(ClipboardService.copyText("Pinned", to: pasteboard, monitor: monitor))
+            let recovery = try XCTUnwrap(store.recoveryURL)
+            monitor.togglePinned(entryID: try XCTUnwrap(monitor.entries.first).id)
+            XCTAssertTrue(try XCTUnwrap(monitor.entries.first).isPinned)
+            pasteboard.clearContents()
+            XCTAssertTrue(pasteboard.setString("Latest copy", forType: .string))
+            XCTAssertTrue(monitor.clear())
+            monitor.pollNow()
+            XCTAssertTrue(monitor.entries.isEmpty)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+            XCTAssertEqual(pasteboard.string(forType: .string), "Latest copy")
+            XCTAssertEqual(try Data(contentsOf: recovery), original)
+            XCTAssertTrue(monitor.clear())
+            XCTAssertNil(monitor.persistenceMessage)
+        }
+    }
+
+    func testClearFailureKeepsEntriesVisibleAndReportsFailure() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("history.bin")
+            let key = key
+            let store = ClipboardHistoryStore(
+                historyURL: url, keyProvider: { key }, fileManager: RejectingClearFileManager()
+            )
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            let monitor = ClipboardMonitor(pasteboard: pasteboard, store: store)
+            XCTAssertTrue(ClipboardService.copyText("Keep me", to: pasteboard, monitor: monitor))
+            XCTAssertFalse(monitor.clear())
+            XCTAssertNotNil(monitor.persistenceMessage)
+            XCTAssertEqual(monitor.entries.map(\.value), ["Keep me"])
+            XCTAssertEqual(store.load(), monitor.entries)
+        }
+    }
+
+    func testClearingAnUnreadableArchiveCreatesARecoveryCopyFirst() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("history.bin")
+            let original = Data("unreadable".utf8)
+            try original.write(to: url)
+            let store = makeStore(at: url)
+            XCTAssertTrue(store.clear())
+            let recovery = try XCTUnwrap(store.recoveryURL)
+            XCTAssertEqual(try Data(contentsOf: recovery), original)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+            XCTAssertTrue(store.clear())
+            XCTAssertEqual(store.recoveryURL, recovery)
+        }
+    }
+
     func testStorageBudgetRetainsPinnedAndNewestEntriesAndRoundTrips() throws {
         try withTemporaryDirectory { directory in
             let url = directory.appendingPathComponent("history.bin")
@@ -106,6 +204,7 @@ final class ClipboardHistoryTests: XCTestCase {
 
             XCTAssertEqual(store.load(), [])
             XCTAssertNil(store.save([makeEntry("New clipboard entry")]))
+            XCTAssertFalse(store.clear())
             XCTAssertEqual(try Data(contentsOf: url), original)
             XCTAssertNil(store.recoveryURL)
             XCTAssertNotNil(store.statusMessage)
@@ -255,6 +354,12 @@ final class ClipboardHistoryTests: XCTestCase {
 
 private final class RejectingRecoveryFileManager: FileManager, @unchecked Sendable {
     override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+        throw CocoaError(.fileWriteNoPermission)
+    }
+}
+
+private final class RejectingClearFileManager: FileManager, @unchecked Sendable {
+    override func removeItem(at url: URL) throws {
         throw CocoaError(.fileWriteNoPermission)
     }
 }

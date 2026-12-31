@@ -105,7 +105,7 @@ struct QuicklinksSettingsView: View {
                     TextField("Keyword", text: $keyword)
                     TextField("URL template", text: $urlTemplate)
 
-                    Text("Use {query} where the typed argument should appear. Keywords cannot contain spaces.")
+                    Text("Use {query} where the typed argument should appear. Keywords cannot contain spaces. “file” is reserved for file search.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

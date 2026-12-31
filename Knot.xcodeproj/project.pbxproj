@@ -8,8 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		00DE5FF95F1858236836EEAC /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C53A43B21AE8FEAEA4968C2 /* WindowManager.swift */; };
+		0466D2C8994254ECAA69A7A7 /* CaptureFrameBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A52B3B71885540AA1D9B587 /* CaptureFrameBatchTests.swift */; };
 		0515018655E7161A06217BA9 /* UpdateFeedAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2531B68A380594DCECF7C3F9 /* UpdateFeedAvailability.swift */; };
 		05D52B1F725EFEADF8DC89C1 /* ApplicationIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9623752619AA10B4B9FD286 /* ApplicationIndex.swift */; };
+		08BF3957E6FC5EB2A30B30E7 /* CaptureFrameBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A46D0BCD5F75C8AB56FF113 /* CaptureFrameBatch.swift */; };
 		0A84FCAA76A9F0F7B6EAC3AD /* ClipboardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A89F259F3A095C99E7A9020 /* ClipboardMonitor.swift */; };
 		0AEB4E4A0E7772AB771873C9 /* ClipboardShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22807D4E59DE5F6C24313C7 /* ClipboardShortcutStore.swift */; };
 		0F219CA9FD3561B5B033AFF2 /* ScannedApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9193632AB2DA3F55D722B496 /* ScannedApplication.swift */; };
@@ -17,6 +19,7 @@
 		15FCA270672079D36FC26681 /* ClipboardSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF960171E9E4DC983610AEC /* ClipboardSettingsView.swift */; };
 		16B7931121D1FC54A21BF1E6 /* ApplicationDirectoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C0994D43BFC13535AB4B16 /* ApplicationDirectoryMonitor.swift */; };
 		182A733CD9371E55A99593A3 /* CalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 652F251160708237C23C83D0 /* CalculatorTests.swift */; };
+		1C3F090051F55438992522BF /* AnnotationOCRState.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC135641193552CE832624D8 /* AnnotationOCRState.swift */; };
 		1C799476380BD3592882FBD1 /* KnotBarMenuBarMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31776571A205991081191A8 /* KnotBarMenuBarMonitor.swift */; };
 		1D13C0FFCD5194AC2C354EA4 /* AnnotationTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 867DC0A757DC2F6AC2BECF0B /* AnnotationTextView.swift */; };
 		1D8506831BF9303232C4E75A /* ShortcutsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87A8A3BE25863F4F68017DB /* ShortcutsSettingsView.swift */; };
@@ -28,6 +31,7 @@
 		2AE58952D9C1645D1DA51B00 /* PopAnnotationOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78AF6F0FB0C5E11F5E79DE04 /* PopAnnotationOverlay.swift */; };
 		2AF5D2984074BCF65C9574AF /* CommandPanelKeyCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 212DB3F4CBC280734A831EAD /* CommandPanelKeyCommandTests.swift */; };
 		2CA0E64670837C15573E586D /* CaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9362788F56BED978E25AE88 /* CaptureManager.swift */; };
+		2DCAC4D1B6F85740BA53496E /* AnnotationOCRState.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC135641193552CE832624D8 /* AnnotationOCRState.swift */; };
 		2DCFC67AFA9311D42C43BDDA /* AnnotationTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1F12AE433AD7390F31DC9A /* AnnotationTextTests.swift */; };
 		2FC07AD1467F6977F9BC078D /* ShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AAC26502E74F9DBAA4A5EB /* ShortcutTests.swift */; };
 		30492F83F024F47A660505BA /* KnotBarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09680014A7BEE4898A0EF162 /* KnotBarSettingsView.swift */; };
@@ -37,6 +41,7 @@
 		349B047ED7921876E83B3871 /* CaptureHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF7162678579A61D6C9B32A /* CaptureHistoryStore.swift */; };
 		3C6894D7E85636243C34E25D /* PopClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21CBCBC56DE487B640A33F3 /* PopClipboardService.swift */; };
 		3E2EB06FFFF2B40ABA1AA9D6 /* KnotBarVisibilityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58C52E99945A9EA60662F200 /* KnotBarVisibilityPolicy.swift */; };
+		498824AC03D7530BA0B4BD8E /* KnotBarAssessmentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B28E04A0FC65D069D1ABFD9 /* KnotBarAssessmentSession.swift */; };
 		4A8D782C2C6213823CC3C6FD /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 11251A9A87E361F45E2CAA7C /* Sparkle */; };
 		4D95FCDA8962AA13FF07AD11 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121F5F0078F8E8A0CE9288AC /* SettingsWindowController.swift */; };
 		512E90B68B9B10A1C0875079 /* CommandPanelKeyCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8469FF452E92811B8A591B9 /* CommandPanelKeyCommand.swift */; };
@@ -83,6 +88,7 @@
 		A2A3A2AF1DDB14FF61040579 /* KnotBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABD51E7A8A5AFEAE124F8B9 /* KnotBarController.swift */; };
 		A9D319A24D10915151EEF5FD /* KnotBarMenuBarReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87841138AEB2732742FC6C0 /* KnotBarMenuBarReader.swift */; };
 		AF23891196FD2015D85AE597 /* ScannedApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9193632AB2DA3F55D722B496 /* ScannedApplication.swift */; };
+		B446A0E15DAC5CCE9E37178C /* ClipboardPasteCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F92B5FE9BD7008D6EB9F0237 /* ClipboardPasteCoordinator.swift */; };
 		B46C2C7F3AD92DD6EB62927A /* KnotBarUpdateScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0ACBF9B010833D1FDA07330 /* KnotBarUpdateScheduler.swift */; };
 		B4795DF89B17F6ED9EB71180 /* ShortcutValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B7D983A78A797FF0711E3D0 /* ShortcutValidation.swift */; };
 		B77933812A71BE70076C4C10 /* CaptureSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E253311FFAD981CB61E5883 /* CaptureSettingsView.swift */; };
@@ -108,25 +114,30 @@
 		E51BA0EAE596AFA8B9E30784 /* WindowShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E3FE3CFB6BC0B91D57AEC2 /* WindowShortcutStore.swift */; };
 		E5C6373FC0547E502E10B406 /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D42AA663D20920CD4C4A93 /* PermissionManager.swift */; };
 		E5CA93D3606CB178B525DF56 /* KnotBarUpdateScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0ACBF9B010833D1FDA07330 /* KnotBarUpdateScheduler.swift */; };
+		EDB9BC09E9FD51E48AEB49B7 /* CaptureFrameBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A46D0BCD5F75C8AB56FF113 /* CaptureFrameBatch.swift */; };
 		EEB114ACCB5540E6C64F2566 /* AppScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A9391CC81D1E4F2A8B4E930 /* AppScanner.swift */; };
 		EF6059BCF62547A648459F7E /* KnotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE98E22A1AA6AC560321E1E /* KnotApp.swift */; };
 		F1A79DB5CBF7E0AE39C06178 /* UpdateFeedAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2531B68A380594DCECF7C3F9 /* UpdateFeedAvailability.swift */; };
 		F40B537C04696445ECAEC64E /* AnnotationTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 867DC0A757DC2F6AC2BECF0B /* AnnotationTextView.swift */; };
 		F41ECB5102300A34C98F0DFB /* ClipboardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A89F259F3A095C99E7A9020 /* ClipboardMonitor.swift */; };
+		F7078BEF5AAE543BA31DE28A /* KnotBarAssessmentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B28E04A0FC65D069D1ABFD9 /* KnotBarAssessmentSession.swift */; };
 		F73D8D0718777F0047B6421C /* GeneralSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B48C9BA2C7FBAB74DD1C2A06 /* GeneralSettingsView.swift */; };
 		F7C969B20D9CB373A855579E /* CaptureShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5E5AD3F8CCB362B25333D9 /* CaptureShortcutStore.swift */; };
 		F91A49703333A14BC547CEAF /* AnnotationTextLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B057E200FDE015EA19617C /* AnnotationTextLayout.swift */; };
+		F96B880EB66E50E5B4035C64 /* KnotBarAssessmentSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D74C6725CB5B279C5E5134 /* KnotBarAssessmentSessionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		02978CA31C43A88F5065E75D /* Knot.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Knot.entitlements; sourceTree = "<group>"; };
 		0811F2864AE7CEC639CB5147 /* PopCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopCompatibility.swift; sourceTree = "<group>"; };
 		09680014A7BEE4898A0EF162 /* KnotBarSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnotBarSettingsView.swift; sourceTree = "<group>"; };
+		0B28E04A0FC65D069D1ABFD9 /* KnotBarAssessmentSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnotBarAssessmentSession.swift; sourceTree = "<group>"; };
 		0CB4CB69EBF7F625612DC32E /* QuicklinkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuicklinkStore.swift; sourceTree = "<group>"; };
 		0DF090CBCDBD9A760225D897 /* PopRegionSelectionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopRegionSelectionController.swift; sourceTree = "<group>"; };
 		121F5F0078F8E8A0CE9288AC /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		12CD012BAD90C8D19349ACFC /* FileSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSearch.swift; sourceTree = "<group>"; };
 		15974E46CA8D13D392F07A01 /* SearchItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchItem.swift; sourceTree = "<group>"; };
+		17D74C6725CB5B279C5E5134 /* KnotBarAssessmentSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnotBarAssessmentSessionTests.swift; sourceTree = "<group>"; };
 		1B3A665026A06437BFB3336C /* PopAnnotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopAnnotation.swift; sourceTree = "<group>"; };
 		1C53A43B21AE8FEAEA4968C2 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
 		212DB3F4CBC280734A831EAD /* CommandPanelKeyCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPanelKeyCommandTests.swift; sourceTree = "<group>"; };
@@ -162,11 +173,13 @@
 		85E3FE3CFB6BC0B91D57AEC2 /* WindowShortcutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowShortcutStore.swift; sourceTree = "<group>"; };
 		867DC0A757DC2F6AC2BECF0B /* AnnotationTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationTextView.swift; sourceTree = "<group>"; };
 		89D42AA663D20920CD4C4A93 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		8A46D0BCD5F75C8AB56FF113 /* CaptureFrameBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFrameBatch.swift; sourceTree = "<group>"; };
 		8A89F259F3A095C99E7A9020 /* ClipboardMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardMonitor.swift; sourceTree = "<group>"; };
 		8BF7162678579A61D6C9B32A /* CaptureHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureHistoryStore.swift; sourceTree = "<group>"; };
 		8FBC10A2CA4FC961675EADC1 /* KnotBarAssessmentBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KnotBarAssessmentBridge.m; sourceTree = "<group>"; };
 		90236C2A15D87DEF7EB5F460 /* QuicklinkStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuicklinkStoreTests.swift; sourceTree = "<group>"; };
 		9193632AB2DA3F55D722B496 /* ScannedApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannedApplication.swift; sourceTree = "<group>"; };
+		9A52B3B71885540AA1D9B587 /* CaptureFrameBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFrameBatchTests.swift; sourceTree = "<group>"; };
 		9A9391CC81D1E4F2A8B4E930 /* AppScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppScanner.swift; sourceTree = "<group>"; };
 		9BE60E7A9390565E9C74A0B1 /* SearchUsageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchUsageStore.swift; sourceTree = "<group>"; };
 		A38543665389D94119EC59DC /* PopScreenCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopScreenCaptureService.swift; sourceTree = "<group>"; };
@@ -200,6 +213,7 @@
 		E64F13BDD6075E7B497A9D42 /* UpdateConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateConfiguration.swift; sourceTree = "<group>"; };
 		E9C0994D43BFC13535AB4B16 /* ApplicationDirectoryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationDirectoryMonitor.swift; sourceTree = "<group>"; };
 		EA2070A5FEFA6B78F889FA13 /* WindowTargetResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowTargetResolver.swift; sourceTree = "<group>"; };
+		EC135641193552CE832624D8 /* AnnotationOCRState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationOCRState.swift; sourceTree = "<group>"; };
 		F0453DE40CD506B752A5F42B /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		F5B35C3EA41A09C3A394035C /* WindowTargetResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowTargetResolverTests.swift; sourceTree = "<group>"; };
 		F92B5FE9BD7008D6EB9F0237 /* ClipboardPasteCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardPasteCoordinator.swift; sourceTree = "<group>"; };
@@ -242,6 +256,7 @@
 		CFE159ADB4AED34FB9210A02 /* Knot */ = {
 			isa = PBXGroup;
 			children = (
+				EC135641193552CE832624D8 /* AnnotationOCRState.swift */,
 				C5B057E200FDE015EA19617C /* AnnotationTextLayout.swift */,
 				867DC0A757DC2F6AC2BECF0B /* AnnotationTextView.swift */,
 				7BD2AEF4526295D8F9FE27C4 /* AppDelegate.swift */,
@@ -251,6 +266,7 @@
 				65C48FA4A59F303C89D5B2CB /* AppUpdater.swift */,
 				846837B7D88236014E47F119 /* Assets.xcassets */,
 				58779330EEC108ACE98561AF /* Calculator.swift */,
+				8A46D0BCD5F75C8AB56FF113 /* CaptureFrameBatch.swift */,
 				8BF7162678579A61D6C9B32A /* CaptureHistoryStore.swift */,
 				C9362788F56BED978E25AE88 /* CaptureManager.swift */,
 				8186BC5D6C2A22448AF2046D /* CaptureSettingsStore.swift */,
@@ -272,6 +288,7 @@
 				FDE98E22A1AA6AC560321E1E /* KnotApp.swift */,
 				A63D81F860DB30596E9096D3 /* KnotBarAssessmentBridge.h */,
 				8FBC10A2CA4FC961675EADC1 /* KnotBarAssessmentBridge.m */,
+				0B28E04A0FC65D069D1ABFD9 /* KnotBarAssessmentSession.swift */,
 				CABD51E7A8A5AFEAE124F8B9 /* KnotBarController.swift */,
 				B31776571A205991081191A8 /* KnotBarMenuBarMonitor.swift */,
 				A87841138AEB2732742FC6C0 /* KnotBarMenuBarReader.swift */,
@@ -332,8 +349,10 @@
 				C41A9891142AA97DBC2D8CA4 /* ApplicationIndexTests.swift */,
 				468CE05EC6B10EF663813A00 /* AppScannerTests.swift */,
 				652F251160708237C23C83D0 /* CalculatorTests.swift */,
+				9A52B3B71885540AA1D9B587 /* CaptureFrameBatchTests.swift */,
 				40AF11DEDD0CC6C1466B150D /* ClipboardHistoryTests.swift */,
 				212DB3F4CBC280734A831EAD /* CommandPanelKeyCommandTests.swift */,
+				17D74C6725CB5B279C5E5134 /* KnotBarAssessmentSessionTests.swift */,
 				C19D90088D9C462D472FCDC6 /* KnotBarTests.swift */,
 				90236C2A15D87DEF7EB5F460 /* QuicklinkStoreTests.swift */,
 				23AAC26502E74F9DBAA4A5EB /* ShortcutTests.swift */,
@@ -442,6 +461,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1C3F090051F55438992522BF /* AnnotationOCRState.swift in Sources */,
 				F91A49703333A14BC547CEAF /* AnnotationTextLayout.swift in Sources */,
 				2DCFC67AFA9311D42C43BDDA /* AnnotationTextTests.swift in Sources */,
 				F40B537C04696445ECAEC64E /* AnnotationTextView.swift in Sources */,
@@ -453,14 +473,19 @@
 				1207D08B6D18783DFF646CFB /* ApplicationIndexTests.swift in Sources */,
 				DA6291961C6DC22996D69127 /* Calculator.swift in Sources */,
 				182A733CD9371E55A99593A3 /* CalculatorTests.swift in Sources */,
+				08BF3957E6FC5EB2A30B30E7 /* CaptureFrameBatch.swift in Sources */,
+				0466D2C8994254ECAA69A7A7 /* CaptureFrameBatchTests.swift in Sources */,
 				865195ECCF987CC615B7BFC9 /* CaptureShortcutStore.swift in Sources */,
 				55778D98B94533397E78ACCF /* ClipboardHistoryStore.swift in Sources */,
 				213E43A966EF07CF7A0AC5B5 /* ClipboardHistoryTests.swift in Sources */,
 				0A84FCAA76A9F0F7B6EAC3AD /* ClipboardMonitor.swift in Sources */,
+				B446A0E15DAC5CCE9E37178C /* ClipboardPasteCoordinator.swift in Sources */,
 				537CF09AA737BE226DB8AA12 /* ClipboardSettingsStore.swift in Sources */,
 				9328882AFEEA2ED676187246 /* ClipboardShortcutStore.swift in Sources */,
 				512E90B68B9B10A1C0875079 /* CommandPanelKeyCommand.swift in Sources */,
 				2AF5D2984074BCF65C9574AF /* CommandPanelKeyCommandTests.swift in Sources */,
+				F7078BEF5AAE543BA31DE28A /* KnotBarAssessmentSession.swift in Sources */,
+				F96B880EB66E50E5B4035C64 /* KnotBarAssessmentSessionTests.swift in Sources */,
 				1C799476380BD3592882FBD1 /* KnotBarMenuBarMonitor.swift in Sources */,
 				A9D319A24D10915151EEF5FD /* KnotBarMenuBarReader.swift in Sources */,
 				91F4E156339E9D252C686B04 /* KnotBarTests.swift in Sources */,
@@ -490,6 +515,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2DCAC4D1B6F85740BA53496E /* AnnotationOCRState.swift in Sources */,
 				D7C49C2B2DE5E2DDACA7EBFD /* AnnotationTextLayout.swift in Sources */,
 				1D13C0FFCD5194AC2C354EA4 /* AnnotationTextView.swift in Sources */,
 				5B4A318751138CFFEB559E29 /* AppDelegate.swift in Sources */,
@@ -498,6 +524,7 @@
 				6DE252086535EC7B0F245CDD /* ApplicationDirectoryMonitor.swift in Sources */,
 				75CE1329B78910DB887E956E /* ApplicationIndex.swift in Sources */,
 				D3D29AA83305185B2898156C /* Calculator.swift in Sources */,
+				EDB9BC09E9FD51E48AEB49B7 /* CaptureFrameBatch.swift in Sources */,
 				349B047ED7921876E83B3871 /* CaptureHistoryStore.swift in Sources */,
 				2CA0E64670837C15573E586D /* CaptureManager.swift in Sources */,
 				8F511F9B8AE6D44C9A5DCD01 /* CaptureSettingsStore.swift in Sources */,
@@ -515,6 +542,7 @@
 				F73D8D0718777F0047B6421C /* GeneralSettingsView.swift in Sources */,
 				EF6059BCF62547A648459F7E /* KnotApp.swift in Sources */,
 				32D0B0825C0D0E565BEC40C1 /* KnotBarAssessmentBridge.m in Sources */,
+				498824AC03D7530BA0B4BD8E /* KnotBarAssessmentSession.swift in Sources */,
 				A2A3A2AF1DDB14FF61040579 /* KnotBarController.swift in Sources */,
 				22D17F3E92A91B8D1E8FB0B3 /* KnotBarMenuBarMonitor.swift in Sources */,
 				812DBE907BCA9407503E56F1 /* KnotBarMenuBarReader.swift in Sources */,
@@ -648,7 +676,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -661,7 +689,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.14;
+				MARKETING_VERSION = 0.1.15;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -728,7 +756,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -747,7 +775,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.14;
+				MARKETING_VERSION = 0.1.15;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

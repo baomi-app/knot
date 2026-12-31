@@ -40,7 +40,7 @@ actor KnotBarMenuBarReader {
                     }
                     return (bundleID, frame)
                 }
-                for (bundleID, frame) in groups where bundleID == request.ownBundleIdentifier {
+                for (bundleID, frame) in groups where bundleID == request.ownBundleIdentifier && !frame.isEmpty {
                     let distance = abs(frame.minX - request.boundaryX)
                     if distance < bestDistance {
                         bestDistance = distance
@@ -53,15 +53,9 @@ actor KnotBarMenuBarReader {
             }
             guard !failed, bestDistance < 80, let groups = bestGroups else { return nil }
 
-            var left = Set<String>()
-            var right = Set<String>()
-            for (bundleID, frame) in groups {
-                if frame.minX < boundaryX - 1 { left.insert(bundleID) }
-                else if frame.minX > boundaryX + 1 { right.insert(bundleID) }
-            }
             return KnotBarVisibilityPolicy(
                 runningBundleIdentifiers: Set(request.bundleIdentifiersByPID.values),
-                hidden: left.subtracting(right),
+                hidden: KnotBarVisibilityPolicy.hiddenBundles(in: groups, boundaryX: boundaryX),
                 ownBundleIdentifier: request.ownBundleIdentifier
             )
         }
