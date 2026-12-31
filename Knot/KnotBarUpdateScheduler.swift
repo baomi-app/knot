@@ -5,7 +5,7 @@ import Foundation
 final class KnotBarUpdateScheduler {
     private var pendingUpdate: DispatchWorkItem?
 
-    func schedule(_ update: @escaping () -> Void) {
+    func schedule(after delay: TimeInterval = 0, _ update: @escaping () -> Void) {
         guard pendingUpdate == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -13,7 +13,11 @@ final class KnotBarUpdateScheduler {
             update()
         }
         pendingUpdate = work
-        DispatchQueue.main.async(execute: work)
+        if delay > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
     }
 
     func cancel() {

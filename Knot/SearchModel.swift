@@ -75,13 +75,14 @@ final class SearchModel: ObservableObject {
         if fileSearchTerm != nil {
             return Array(fileItems.prefix(16))
         }
-        let all = calculatorItems + primaryCommandItems + fileCommandItems + barItems + windowItems + captureItems + quicklinkItems + applications
         guard !needle.isEmpty else {
             let capture = captureItems.first.map { [$0] } ?? []
             let links = quicklinkItems.sorted { usageStore.weight(for: $0) > usageStore.weight(for: $1) }
             return Array((primaryCommandItems + capture + links).prefix(8))
         }
 
+        let commands = primaryCommandItems + [clearClipboardItem] + fileCommandItems + barItems
+        let all = calculatorItems + commands + windowItems + captureItems + quicklinkItems + applications
         return all.compactMap { item -> (SearchItem, Int)? in
             if item.id.hasPrefix("calculator:") {
                 return (item, 200)
@@ -98,6 +99,9 @@ final class SearchModel: ObservableObject {
     }
 
     func start() {
+        KnotBarController.shared.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
         clipboardMonitor.onChange = { [weak self] in
             guard let self else { return }
             selectedIndex = 0
@@ -171,14 +175,12 @@ final class SearchModel: ObservableObject {
         run(results[selectedIndex])
     }
 
-    @discardableResult
-    func acceptSelectedSuggestion() -> Bool {
-        guard results.indices.contains(selectedIndex),
-              case .setQuery = results[selectedIndex].action else {
-            return false
-        }
-        run(results[selectedIndex])
-        return true
+    func acceptSelectedSuggestion() {
+        guard mode == .root else { return }
+        let items = results
+        guard items.indices.contains(selectedIndex),
+              case .setQuery = items[selectedIndex].action else { return }
+        run(items[selectedIndex])
     }
 
     func run(_ item: SearchItem) {
@@ -201,18 +203,21 @@ final class SearchModel: ObservableObject {
                 message = "Copied to clipboard"
             }
         case .pasteClipboard(let entryID):
-            guard clipboardMonitor.writeToPasteboard(entryID: entryID) else {
+            guard let changeCount = clipboardMonitor.writeToPasteboard(entryID: entryID) else {
                 message = "Clipboard item is no longer available"
                 return
             }
-            if ClipboardPasteCoordinator.paste(to: pasteTargetApplication) {
+            switch ClipboardPasteCoordinator.paste(to: pasteTargetApplication, changeCount: changeCount) {
+            case .scheduled:
                 onRequestClose?()
-            } else {
+            case .permissionRequired:
                 message = "Copied. Allow Accessibility access to paste directly."
+            case .unavailable:
+                message = "Copied. The target app is unavailable. Paste manually with ⌘V."
             }
         case .clearClipboardHistory:
-            clipboardMonitor.clear()
-            message = "Clipboard history cleared"
+            onRequestClose?()
+            ClipboardHistoryConfirmation.show()
         case .clearCaptureHistory:
             captureHistoryStore.clear()
             message = "Capture history cleared. Screenshot files were kept."
@@ -221,8 +226,9 @@ final class SearchModel: ObservableObject {
         case .openClipboardHistory:
             prepare(mode: .clipboard)
         case .toggleBar:
-            KnotBarController.shared.toggle()
-            message = KnotBarController.shared.isCollapsed ? "Menu bar items hidden" : "Menu bar items revealed"
+            let bar = KnotBarController.shared
+            bar.toggle()
+            message = bar.compatibilityMessage
         case .manageWindow(let action):
             message = WindowManager.perform(action).message
         case .capture(let action):
@@ -249,6 +255,17 @@ final class SearchModel: ObservableObject {
         ]
     }
 
+    private var clearClipboardItem: SearchItem {
+        SearchItem(
+            id: "command:clear-clipboard-history",
+            title: "Clear Clipboard History…",
+            subtitle: "Remove all saved clipboard items, including pinned items",
+            section: .clipboard,
+            symbol: "trash",
+            action: .clearClipboardHistory
+        )
+    }
+
     private var fileCommandItems: [SearchItem] {
         [
             SearchItem(
@@ -257,20 +274,27 @@ final class SearchModel: ObservableObject {
                 subtitle: "Search file names with Spotlight",
                 section: .suggested,
                 symbol: "doc.text.magnifyingglass",
-                action: .setQuery("file ")
+                aliases: [FileSearchCommand.keyword],
+                action: .setQuery(FileSearchCommand.prefix)
             )
         ]
     }
 
     private var barItems: [SearchItem] {
-        let isCollapsed = KnotBarController.shared.isCollapsed
+        let bar = KnotBarController.shared
+        let willReveal = bar.willReveal
+        let subtitle = switch bar.state {
+        case .collapsing: "Hiding menu bar items…"
+        case .collapsed: "Reveal items managed by Knot Bar"
+        case .revealed: bar.compatibilityMessage ?? "Hide items managed by Knot Bar"
+        }
         return [
             SearchItem(
                 id: "command:toggle-menu-bar",
-                title: isCollapsed ? "Show Menu Bar Items" : "Hide Menu Bar Items",
-                subtitle: isCollapsed ? "Reveal items managed by Knot Bar" : "Hide items managed by Knot Bar",
+                title: willReveal ? "Show Menu Bar Items" : "Hide Menu Bar Items",
+                subtitle: subtitle,
                 section: .suggested,
-                symbol: isCollapsed ? "chevron.right" : "chevron.left",
+                symbol: willReveal ? "chevron.right" : "chevron.left",
                 action: .toggleBar
             )
         ]
@@ -280,11 +304,11 @@ final class SearchModel: ObservableObject {
         quicklinkStore.links.compactMap { link in
             let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let parts = trimmedQuery.split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
-            let typedKeyword = parts.first.map(String.init)?.localizedLowercase
+            let typedKeyword = parts.first?.lowercased()
             let argument = parts.count > 1 ? String(parts[1]) : ""
             let usesArgument = link.urlTemplate.contains("{query}")
 
-            if usesArgument, typedKeyword == link.keyword.localizedLowercase, !argument.isEmpty {
+            if usesArgument, typedKeyword == link.keyword.lowercased(), !argument.isEmpty {
                 guard let url = expandedURL(for: link, argument: argument) else { return nil }
                 return SearchItem(
                     id: "quicklink:\(link.id):\(argument)",
@@ -439,10 +463,7 @@ final class SearchModel: ObservableObject {
     }
 
     private var fileSearchTerm: String? {
-        guard query.range(of: "file ", options: [.anchored, .caseInsensitive]) != nil else {
-            return nil
-        }
-        return String(query.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
+        mode == .root ? FileSearchCommand.term(in: query) : nil
     }
 
     private static func score(item: SearchItem, query: String) -> Int? {

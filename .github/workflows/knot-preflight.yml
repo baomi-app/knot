@@ -1,0 +1,69 @@
+name: Knot 0.1.15 macOS preflight
+on:
+  push:
+    branches: ['build/knot-0.1.15-24-nbcjieq6']
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          xcrun swift-demangle '$sSbScA_pSgIeAghyg_SbIeAghn_TR'
+          if ! command -v xcodegen; then brew install xcodegen; fi
+          xcodegen version
+          xcodegen generate
+          plutil -lint Knot.xcodeproj/project.pbxproj Knot/Info.plist Knot/Knot.entitlements
+          git diff --stat
+      - name: Resolve pinned Sparkle package
+        run: |
+          xcodebuild -resolvePackageDependencies -project Knot.xcodeproj -scheme Knot \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/Packages"
+          git diff --exit-code
+      - name: Save regenerated project metadata
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: generated-knot-project
+          retention-days: 1
+          path: |
+            Knot.xcodeproj/project.pbxproj
+            Knot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+            Knot/Info.plist
+            Knot/Knot.entitlements
+      - name: Test on macOS
+        run: |
+          set -euo pipefail
+          xcodebuild -project Knot.xcodeproj -scheme Knot -configuration Debug \
+            -destination 'platform=macOS' -parallel-testing-enabled NO \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/Packages" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO test \
+            2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E 'error:|warning:|While emitting|Stack dump|Please submit a bug|Executed |Test (Suite |Case ).*(failed|passed)|TEST (FAILED|SUCCEEDED)|failed with|Failing tests' || {
+              tail -n 80 "$RUNNER_TEMP/test.log"
+              exit 1
+            }
+      - name: Check universal release build
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project Knot.xcodeproj -scheme Knot -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/Packages" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Knot.app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Knot"
+          lipo -archs "$app/Contents/MacOS/Knot"
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 24
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.1.15

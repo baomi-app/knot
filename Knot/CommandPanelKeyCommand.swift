@@ -14,4 +14,17 @@ enum CommandPanelKeyCommand: Equatable {
         }
         return nil
     }
+
+    @MainActor
+    static func handleTab(firstResponder: NSResponder?, complete: () -> Void) -> Bool {
+        // The search field is the panel's only editable field. A selectable
+        // clipboard preview must keep AppKit's normal focus traversal.
+        guard let editor = firstResponder as? NSTextView,
+              editor.isFieldEditor, editor.isEditable, !editor.hasMarkedText() else {
+            return false
+        }
+        // Even with no completion, passing Tab on can reselect the whole query.
+        complete()
+        return true
+    }
 }

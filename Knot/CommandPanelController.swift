@@ -4,7 +4,7 @@ import SwiftUI
 private final class CommandPanel: NSPanel {
     var onCancel: (() -> Void)?
     var onShowSettings: (() -> Void)?
-    var onAcceptSuggestion: (() -> Bool)?
+    var onAcceptSuggestion: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -47,7 +47,7 @@ final class CommandPanelController: NSObject, NSWindowDelegate {
             onShowSettings()
         }
         panel.onAcceptSuggestion = { [weak model] in
-            model?.acceptSelectedSuggestion() ?? false
+            model?.acceptSelectedSuggestion()
         }
         keyEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak panel] event in
             guard let panel, event.window === panel else { return event }
@@ -57,13 +57,10 @@ final class CommandPanelController: NSObject, NSWindowDelegate {
                 panel.onShowSettings?()
                 return nil
             case .acceptSuggestion:
-                if let editor = panel.firstResponder as? NSTextView, editor.hasMarkedText() {
-                    return event
+                let handled = CommandPanelKeyCommand.handleTab(firstResponder: panel.firstResponder) {
+                    panel.onAcceptSuggestion?()
                 }
-                panel.onAcceptSuggestion?()
-                // Tab is reserved for completion, even without a suggestion.
-                // Default focus traversal can reselect the search field's text.
-                return nil
+                return handled ? nil : event
             case nil:
                 return event
             }

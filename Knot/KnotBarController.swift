@@ -10,40 +10,67 @@ import Foundation
 final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
     static let shared = KnotBarController()
 
-    @Published private(set) var isCollapsed = false
+    enum State { case revealed, collapsing, collapsed }
+
+    @Published private(set) var state: State = .revealed
     @Published private(set) var compatibilityMessage: String?
+    var isCollapsed: Bool { state == .collapsed }
+    var willReveal: Bool { state != .revealed }
 
     private let settings = KnotBarSettingsStore.shared
-    private let toggleItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let separatorItem = NSStatusBar.system.statusItem(withLength: 20)
+    // Keep the boundary fixed when the symbol changes. On macOS 27 this
+    // item's left edge is also the coordinate used for the AX scan.
+    private let toggleItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let separatorItem: NSStatusItem?
+    private lazy var menu = contextMenu()
     private let expandedSeparatorLength: CGFloat = 20
     private var collapsedSeparatorLength: CGFloat = 2_000
-    private var autoHideTimer: Timer?
-    private var hoverDwellTimer: Timer?
+    private let startupCollapse = KnotBarUpdateScheduler()
+    private let autoHide = KnotBarUpdateScheduler()
+    private let hoverDwell = KnotBarUpdateScheduler()
     private var hoverMonitor: Any?
+    private var localHoverMonitor: Any?
+    private var waitForMouseExit = false
+    private var contextMenuIsOpen = false
     private var cancellables = Set<AnyCancellable>()
     private var started = false
-    private var isToggling = false
-    private var assessmentAssertion: AnyObject?
-    private var assessmentPolicy: KnotBarVisibilityPolicy?
-    private var assessmentGeneration = UUID()
-    private var latestRunningBundleIdentifiers = Set<String>()
     private var latestRunningProcessIdentifiers = Set<pid_t>()
     private let settingsUpdateScheduler = KnotBarUpdateScheduler()
     private let assessmentRefreshScheduler = KnotBarUpdateScheduler()
+    private lazy var assessment = KnotBarAssessmentSession(
+        activate: { allowed, completion in
+            KnotBarAssessmentActivate(
+                (0...8).map(NSNumber.init(value:)),
+                allowed.sorted()
+            ) { error in
+                // The Objective-C bridge delivers completion on the main queue.
+                MainActor.assumeIsolated { completion(error) }
+            } as AnyObject?
+        },
+        invalidate: { KnotBarAssessmentInvalidate($0) },
+        onApplied: { [weak self] in
+            guard let self, self.state == .collapsing else { return }
+            self.state = .collapsed
+            self.updateButton()
+        },
+        onFailure: { [weak self] message in
+            self?.resetCollapse()
+            self?.compatibilityMessage = message
+        }
+    )
     private let menuBarReader = KnotBarMenuBarReader()
     private lazy var menuBarMonitor = KnotBarMenuBarMonitor(
         timing: .init(),
         read: { [weak self] in await self?.readMenuBar() },
         onRead: { [weak self] snapshot in self?.didReadMenuBar(snapshot) }
     )
-    private var removedCompatibilitySeparator = false
-
-    var usesMacOS27Compatibility: Bool {
-        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
-    }
+    let usesMacOS27Compatibility: Bool
 
     private override init() {
+        usesMacOS27Compatibility = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+        // Creating and immediately removing a second item triggers a visible
+        // extra reflow on macOS 27. The chevron itself is the boundary there.
+        separatorItem = usesMacOS27Compatibility ? nil : NSStatusBar.system.statusItem(withLength: 20)
         super.init()
         configureStatusItems()
     }
@@ -80,82 +107,88 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
                 }
                 .store(in: &cancellables)
 
-            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            let workspace = NSWorkspace.shared.notificationCenter
+            workspace.publisher(for: NSWorkspace.didWakeNotification)
+                .merge(with: workspace.publisher(for: NSWorkspace.activeSpaceDidChangeNotification))
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.menuBarMonitor.layoutMayHaveChanged() }
                 .store(in: &cancellables)
         }
 
         toggleItem.isVisible = true
-        if usesMacOS27Compatibility {
-            if !removedCompatibilitySeparator {
-                NSStatusBar.system.removeStatusItem(separatorItem)
-                removedCompatibilitySeparator = true
+        separatorItem?.isVisible = true
+        if settings.isEnabled, settings.isAutoHide {
+            startupCollapse.schedule(after: 1) { [weak self] in
+                guard let self, self.started, self.settings.isEnabled, self.settings.isAutoHide,
+                      !self.contextMenuIsOpen else { return }
+                if self.isMouseInMenuBar {
+                    self.scheduleAutoHide()
+                } else {
+                    self.collapse()
+                }
             }
-        } else {
-            separatorItem.isVisible = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard self?.started == true, self?.settings.isEnabled == true else { return }
-            self?.collapse()
         }
     }
 
     func stop() {
-        autoHideTimer?.invalidate()
-        hoverDwellTimer?.invalidate()
+        started = false
+        startupCollapse.cancel()
+        autoHide.cancel()
         removeHoverMonitor()
         cancellables.removeAll()
         settingsUpdateScheduler.cancel()
-        assessmentRefreshScheduler.cancel()
-        latestRunningBundleIdentifiers.removeAll()
         latestRunningProcessIdentifiers.removeAll()
-        invalidateAssessmentAssertion()
-        started = false
+        resetCollapse()
     }
 
     func toggle() {
+        startupCollapse.cancel()
+        autoHide.cancel()
+        hoverDwell.cancel()
+        // Do not let the mouse which just clicked Hide immediately reveal it.
+        waitForMouseExit = isMouseInMenuBar
         guard settings.isEnabled else {
             settings.setEnabled(true)
             collapse()
             return
         }
-        guard !isToggling else { return }
-        isToggling = true
-        (isCollapsed || menuBarMonitor.isRunning) ? reveal() : collapse()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            self?.isToggling = false
-        }
+        willReveal ? reveal() : collapse()
     }
 
     func collapse() {
-        guard settings.isEnabled, !isCollapsed else { return }
+        guard started, settings.isEnabled, !willReveal else { return }
+        autoHide.cancel()
         if usesMacOS27Compatibility {
             collapseOnMacOS27()
             return
         }
         updateCollapsedLength()
-        separatorItem.length = collapsedSeparatorLength
-        isCollapsed = true
-        autoHideTimer?.invalidate()
+        separatorItem?.length = collapsedSeparatorLength
+        state = .collapsed
         updateButton()
     }
 
     func reveal() {
-        guard isCollapsed || menuBarMonitor.isRunning else { return }
-        invalidateAssessmentAssertion()
-        if !usesMacOS27Compatibility {
-            separatorItem.length = expandedSeparatorLength
-        }
-        isCollapsed = false
+        guard willReveal else { return }
+        resetCollapse(userReveal: true)
+        scheduleAutoHide()
+    }
+
+    private func resetCollapse(userReveal: Bool = false) {
+        assessmentRefreshScheduler.cancel()
+        hoverDwell.cancel()
+        menuBarMonitor.stop()
+        if userReveal { assessment.reveal() } else { assessment.stop() }
+        compatibilityMessage = nil
+        separatorItem?.length = expandedSeparatorLength
+        state = .revealed
         updateSeparatorAppearance()
         updateButton()
-        scheduleAutoHide()
     }
 
     private func configureStatusItems() {
         toggleItem.autosaveName = "KnotBarExpandCollapse"
-        separatorItem.autosaveName = "KnotBarSeparator"
+        separatorItem?.autosaveName = "KnotBarSeparator"
 
         if let button = toggleItem.button {
             button.target = self
@@ -165,20 +198,20 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
             button.setAccessibilityTitle("Knot.Bar.Toggle")
         }
         toggleItem.behavior = .removalAllowed
-        if let button = separatorItem.button {
+        if let button = separatorItem?.button {
             button.image = separatorImage()
             button.image?.isTemplate = true
             button.toolTip = "Items to the left belong to Knot Bar's hidden section"
             button.setAccessibilityTitle("Knot.Bar.Separator")
         }
-        separatorItem.behavior = .removalAllowed
-        separatorItem.menu = contextMenu()
+        separatorItem?.behavior = .removalAllowed
+        separatorItem?.menu = menu
         updateButton()
     }
 
     @objc private func togglePressed(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
-            separatorItem.menu?.popUp(
+            menu.popUp(
                 positioning: nil,
                 at: NSPoint(x: 0, y: sender.bounds.minY - 4),
                 in: sender
@@ -223,9 +256,18 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        contextMenuIsOpen = true
+        startupCollapse.cancel()
+        autoHide.cancel()
+        hoverDwell.cancel()
         for item in menu.items where item.action == #selector(AppUpdater.checkForUpdates(_:)) {
             item.isEnabled = AppUpdater.shared.canCheckForUpdates
         }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        contextMenuIsOpen = false
+        scheduleAutoHide()
     }
 
     @objc private func toggleMenuAction() { toggle() }
@@ -246,37 +288,28 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
 
     private func settingsChanged() {
         if settings.isEnabled {
+            if !settings.isAutoHide { startupCollapse.cancel() }
             updateButton()
             configureHoverMonitor()
-            if !isCollapsed { scheduleAutoHide() }
+            scheduleAutoHide()
         } else {
-            invalidateAssessmentAssertion()
-            if !usesMacOS27Compatibility {
-                separatorItem.length = expandedSeparatorLength
-            }
-            isCollapsed = false
-            autoHideTimer?.invalidate()
+            startupCollapse.cancel()
+            autoHide.cancel()
             removeHoverMonitor()
-            updateSeparatorAppearance()
-            updateButton()
+            resetCollapse()
         }
     }
 
     private func screenParametersChanged() {
         if usesMacOS27Compatibility {
-            if isCollapsed, let policy = assessmentPolicy {
-                // Keep the original hidden set while the display layout settles.
-                // The menu-bar monitor will pick up newly positioned items.
-                applyAssessmentPolicy(policy.updatingRunningApplications(
-                    Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-                ))
-            }
+            // The current assertion is valid while displays reconfigure. Only
+            // replace it if a fresh snapshot actually changes the allowlist.
             menuBarMonitor.layoutMayHaveChanged()
             return
         }
         let wasCollapsed = isCollapsed
         updateCollapsedLength()
-        if wasCollapsed { separatorItem.length = collapsedSeparatorLength }
+        if wasCollapsed { separatorItem?.length = collapsedSeparatorLength }
     }
 
     private func updateCollapsedLength() {
@@ -292,14 +325,14 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
 
     private func updateSeparatorAppearance() {
         guard !usesMacOS27Compatibility else { return }
-        separatorItem.button?.isHidden = settings.separatorsHidden
+        separatorItem?.button?.isHidden = settings.separatorsHidden
     }
 
     // MARK: - macOS 27 compatibility
 
     /// macOS 27 no longer lets an oversized NSStatusItem push neighboring
     /// items off-screen. It does expose a system-owned menu-bar policy object,
-    /// so we build an allowlist from the items currently to the separator's
+    /// so we build an allowlist from the items currently to the chevron's
     /// right. Everything is resolved at runtime and fails open.
     private func collapseOnMacOS27() {
         guard AXIsProcessTrusted() else {
@@ -311,80 +344,38 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
             return
         }
 
+        compatibilityMessage = nil
+        state = .collapsing
+        assessment.cancelPendingReveal()
         menuBarMonitor.start()
     }
 
     private func scheduleAssessmentRefresh(runningApplications: [NSRunningApplication]) {
-        // Save every emitted snapshot, even when a refresh is already queued,
-        // so rapid launches/exits apply the latest list rather than the first.
-        latestRunningBundleIdentifiers = Set(runningApplications.compactMap(\.bundleIdentifier))
         let processIdentifiers = Set(runningApplications.map(\.processIdentifier))
         if processIdentifiers != latestRunningProcessIdentifiers {
             latestRunningProcessIdentifiers = processIdentifiers
             menuBarMonitor.layoutMayHaveChanged()
         }
-        guard isCollapsed, assessmentPolicy != nil else { return }
-        assessmentRefreshScheduler.schedule { [weak self] in
-            guard let self, self.started else { return }
-            guard self.settings.isEnabled, self.isCollapsed, let policy = self.assessmentPolicy else { return }
-            // The collapsed AX tree omits hidden groups. Keep their original
-            // classification, including across an app's exit and relaunch.
-            let refreshed = policy.updatingRunningApplications(
-                self.latestRunningBundleIdentifiers
-            )
-            guard refreshed != policy else { return }
-            self.applyAssessmentPolicy(refreshed)
+        guard assessment.policy != nil else { return }
+        // Coalesce a launch and its helper processes. Read the latest list
+        // just before updating, including when the old assertion is pending.
+        assessmentRefreshScheduler.schedule(after: 0.2) { [weak self] in
+            guard let self, self.started, self.settings.isEnabled, self.willReveal,
+                  let policy = self.assessment.policy else { return }
+            let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            let refreshed = policy.updatingRunningApplications(running)
+            if refreshed != policy { self.assessment.apply(refreshed) }
         }
-    }
-
-    private func applyAssessmentPolicy(_ policy: KnotBarVisibilityPolicy) {
-        guard !policy.hidden.isEmpty else {
-            releaseAssessmentAssertion()
-            assessmentPolicy = policy
-            compatibilityMessage = nil
-            isCollapsed = true
-            autoHideTimer?.invalidate()
-            updateButton()
-            return
-        }
-
-        let generation = UUID()
-        assessmentGeneration = generation
-        let assertion = KnotBarAssessmentActivate(
-            (0...8).map(NSNumber.init(value:)),
-            Array(policy.allowed).sorted()
-        ) { [weak self] error in
-            guard let error else { return }
-            DispatchQueue.main.async {
-                guard let self, self.assessmentGeneration == generation else { return }
-                self.invalidateAssessmentAssertion()
-                self.isCollapsed = false
-                self.updateButton()
-                self.compatibilityMessage = "Could not hide menu bar items: \(error.localizedDescription)"
-            }
-        }
-        guard let assertion else {
-            invalidateAssessmentAssertion()
-            isCollapsed = false
-            updateButton()
-            compatibilityMessage = "Knot Bar is not available on this macOS 27 build."
-            return
-        }
-
-        if let previousAssertion = assessmentAssertion {
-            KnotBarAssessmentInvalidate(previousAssertion)
-        }
-        assessmentAssertion = assertion as AnyObject
-        assessmentPolicy = policy
-        compatibilityMessage = nil
-        isCollapsed = true
-        autoHideTimer?.invalidate()
-        updateButton()
     }
 
     private func readMenuBar() async -> KnotBarVisibilityPolicy? {
-        guard let request = menuBarReadRequest() else { return nil }
-        return await menuBarReader.read(request)
+        // A group moving across the chevron is not a new placement. A scan
+        // can also span a whole transition while waiting on accessibility IPC.
+        guard !assessment.isTransitioning, let request = menuBarReadRequest() else { return nil }
+        let revision = assessment.layoutRevision
+        let snapshot = await menuBarReader.read(request)
+        guard assessment.layoutRevision == revision else { return nil }
+        return snapshot
     }
 
     private func menuBarReadRequest() -> KnotBarMenuBarReadRequest? {
@@ -394,9 +385,10 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
         guard let agent = applications.first(where: { $0.bundleIdentifier == "com.apple.MenuBarAgent" }) else {
             return nil
         }
-        let bundles = Dictionary(uniqueKeysWithValues: applications.compactMap { application in
-            application.bundleIdentifier.map { (application.processIdentifier, $0) }
-        })
+        var bundles: [pid_t: String] = [:]
+        for app in applications where app.processIdentifier > 0 {
+            if let bundleID = app.bundleIdentifier { bundles[app.processIdentifier] = bundleID }
+        }
         return KnotBarMenuBarReadRequest(
             agentPID: agent.processIdentifier,
             bundleIdentifiersByPID: bundles,
@@ -408,32 +400,20 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
     private func didReadMenuBar(_ snapshot: KnotBarVisibilityPolicy?) {
         guard started, settings.isEnabled, menuBarMonitor.isRunning else { return }
         guard let snapshot else {
-            if !isCollapsed {
-                menuBarMonitor.stop()
-                compatibilityMessage = "Could not read the menu bar. Try toggling Accessibility access for Knot."
+            // Transient failures while collapsed should not reveal everything.
+            if assessment.policy == nil {
+                resetCollapse()
+                compatibilityMessage = "Could not read the menu bar. Check Accessibility access and try again."
             }
             return
         }
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        let refreshed = (assessmentPolicy ?? snapshot).updatingRunningApplications(
+        let refreshed = (assessment.policy ?? snapshot).updatingRunningApplications(
             running,
             newlyHidden: snapshot.hidden
         )
-        guard refreshed != assessmentPolicy else { return }
-        applyAssessmentPolicy(refreshed)
-    }
-
-    private func invalidateAssessmentAssertion() {
-        menuBarMonitor.stop()
-        assessmentPolicy = nil
-        releaseAssessmentAssertion()
-    }
-
-    private func releaseAssessmentAssertion() {
-        assessmentGeneration = UUID()
-        guard let assessmentAssertion else { return }
-        KnotBarAssessmentInvalidate(assessmentAssertion)
-        self.assessmentAssertion = nil
+        guard refreshed != assessment.policy else { return }
+        assessment.apply(refreshed)
     }
 
     private func separatorImage() -> NSImage {
@@ -446,16 +426,14 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     private func scheduleAutoHide() {
-        autoHideTimer?.invalidate()
-        guard settings.isEnabled, settings.isAutoHide, !isCollapsed else { return }
-        autoHideTimer = Timer.scheduledTimer(withTimeInterval: settings.autoHideDelay, repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                if self.isMouseInMenuBar {
-                    self.scheduleAutoHide()
-                } else {
-                    self.collapse()
-                }
+        autoHide.cancel()
+        guard started, settings.isEnabled, settings.isAutoHide, !willReveal, !contextMenuIsOpen else { return }
+        autoHide.schedule(after: settings.autoHideDelay) { [weak self] in
+            guard let self, self.started, self.settings.isAutoHide, !self.contextMenuIsOpen else { return }
+            if self.isMouseInMenuBar {
+                self.scheduleAutoHide()
+            } else {
+                self.collapse()
             }
         }
     }
@@ -463,7 +441,7 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
     private var isMouseInMenuBar: Bool {
         let mouse = NSEvent.mouseLocation
         return NSScreen.screens.contains { screen in
-            mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
+            mouse.x >= screen.frame.minX && mouse.x < screen.frame.maxX
                 && mouse.y >= screen.visibleFrame.maxY && mouse.y <= screen.frame.maxY
         }
     }
@@ -472,29 +450,33 @@ final class KnotBarController: NSObject, ObservableObject, NSMenuDelegate {
         removeHoverMonitor()
         guard settings.revealOnHover else { return }
         hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.isCollapsed, self.isMouseInMenuBar else {
-                    self?.hoverDwellTimer?.invalidate()
-                    self?.hoverDwellTimer = nil
-                    return
-                }
-                guard self.hoverDwellTimer == nil else { return }
-                self.hoverDwellTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
-                    Task { @MainActor in
-                        self?.hoverDwellTimer = nil
-                        if self?.isCollapsed == true, self?.isMouseInMenuBar == true {
-                            self?.reveal()
-                        }
-                    }
-                }
-            }
+            self?.mouseMoved()
+        }
+        localHoverMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            self?.mouseMoved()
+            return event
+        }
+    }
+
+    private func mouseMoved() {
+        guard isMouseInMenuBar else {
+            waitForMouseExit = false
+            hoverDwell.cancel()
+            return
+        }
+        guard isCollapsed, !waitForMouseExit, !contextMenuIsOpen else { return }
+        hoverDwell.schedule(after: 0.5) { [weak self] in
+            guard let self, self.started, self.settings.isEnabled, self.settings.revealOnHover,
+                  self.isCollapsed, self.isMouseInMenuBar, !self.waitForMouseExit, !self.contextMenuIsOpen else { return }
+            self.reveal()
         }
     }
 
     private func removeHoverMonitor() {
         if let hoverMonitor { NSEvent.removeMonitor(hoverMonitor) }
+        if let localHoverMonitor { NSEvent.removeMonitor(localHoverMonitor) }
         hoverMonitor = nil
-        hoverDwellTimer?.invalidate()
-        hoverDwellTimer = nil
+        localHoverMonitor = nil
+        hoverDwell.cancel()
     }
 }

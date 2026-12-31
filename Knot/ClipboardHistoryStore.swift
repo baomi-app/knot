@@ -177,19 +177,26 @@ final class ClipboardHistoryStore {
         }
     }
 
-    func clear() {
+    @discardableResult
+    func clear() -> Bool {
         if !didLoad { _ = load() }
         do {
             // Explicitly clearing the active history does not delete recovery copies.
-            if fileManager.fileExists(atPath: historyURL.path) {
+            if needsRecoveryCopy, fileManager.fileExists(atPath: historyURL.path) {
                 try preserveUnreadableArchive()
-                try fileManager.removeItem(at: historyURL)
             }
-            didLoad = true
+            do {
+                try fileManager.removeItem(at: historyURL)
+            } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                // Already clear, including first launch before the first copy.
+            }
+            needsRecoveryCopy = false
             statusMessage = nil
+            return true
         } catch {
             statusMessage = "Clipboard history could not be cleared. Its original file has been preserved."
             NSLog("[Knot Clipboard] History was not cleared: %@", String(describing: error))
+            return false
         }
     }
 

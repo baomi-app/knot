@@ -45,12 +45,29 @@ final class QuicklinkStore: ObservableObject {
             NSLog("[Knot Quicklinks] Existing configuration could not be loaded; preserving the original.")
             return
         }
-        let migratedLinks = loadedLinks
+        var migratedLinks = loadedLinks
             .filter { !Self.isLegacyChatGPTDefault($0) }
-            .map(Self.migratingLegacyDefault)
+            .map { Self.migratingLegacyDefault($0) }
+        // Earlier builds let Quicklinks claim the file command. Keep the link
+        // and its usage history, picking a free keyword even after an import.
+        var keywords = Set(migratedLinks.map { Self.normalizedKeyword($0.keyword) })
+        var replacementKeywords: [String] = []
+        for index in migratedLinks.indices where FileSearchCommand.reserves(migratedLinks[index].keyword) {
+            let old = migratedLinks[index]
+            var suffix = 2
+            while keywords.contains("\(FileSearchCommand.keyword)\(suffix)") { suffix += 1 }
+            let keyword = "\(FileSearchCommand.keyword)\(suffix)"
+            keywords.insert(keyword)
+            migratedLinks[index] = Quicklink(
+                id: old.id, title: old.title, urlTemplate: old.urlTemplate, keyword: keyword
+            )
+            replacementKeywords.append(keyword)
+        }
         links = loadedLinks
-        if migratedLinks != loadedLinks {
-            save(migratedLinks)
+        guard migratedLinks != loadedLinks, save(migratedLinks) else { return }
+        if !replacementKeywords.isEmpty {
+            let replacements = replacementKeywords.joined(separator: ", ")
+            persistenceMessage = "The keyword “file” is reserved for file search. Renamed to \(replacements)."
         }
     }
 
@@ -84,7 +101,7 @@ final class QuicklinkStore: ObservableObject {
             id: id,
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             urlTemplate: urlTemplate.trimmingCharacters(in: .whitespacesAndNewlines),
-            keyword: keyword.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
+            keyword: Self.normalizedKeyword(keyword)
         )
         updatedLinks.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         return save(updatedLinks)
@@ -177,7 +194,7 @@ final class QuicklinkStore: ObservableObject {
     }
 
     private static func normalizedKeyword(_ keyword: String) -> String {
-        keyword.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
+        keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     private static func hasValidFields(
@@ -187,6 +204,7 @@ final class QuicklinkStore: ObservableObject {
     ) -> Bool {
         guard !title.isEmpty,
               !keyword.isEmpty,
+              !FileSearchCommand.reserves(keyword),
               !keyword.contains(where: { $0.isWhitespace }),
               let url = URL(string: urlTemplate.replacingOccurrences(of: "{query}", with: "test")),
               ["http", "https"].contains(url.scheme?.localizedLowercase ?? ""),

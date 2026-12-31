@@ -43,7 +43,7 @@ Knot 未启用 App Sandbox，数据并不保存在应用容器中。
 | 保存的截图 | Capture 设置中选择的目录；开启保存时默认目录为 `~/Pictures/Knot Captures`；文件不由 Knot 加密 |
 | 剪贴板加密密钥 | 钥匙串 service 为 `app.baomi.knot.clipboard.v2`，account 为 `history-key` |
 
-**Clear Clipboard History 会删除当前归档，但有意保留已有恢复副本。** 恢复副本用于在替换不可读数据前保护原始数据，没有自动过期清理。**Clear Capture History 只删除索引，不删除截图文件。** 这两种操作都不意味着安全擦除磁盘块或外部备份；清空历史也不会清空当前系统剪贴板。
+在搜索框输入 **Clear Clipboard History**，或打开 **Settings → Clipboard → Clear History**，确认后会删除所有历史条目（含置顶项）和当前归档。当前系统剪贴板和恢复副本会保留。Knot 在替换无法读取的归档前会创建恢复副本，副本不会自动过期。**Clear Capture History** 会删除索引并保留截图文件。这两种操作都不会安全擦除磁盘块或外部备份。
 
 如需删除其余本地数据：
 

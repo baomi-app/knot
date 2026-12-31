@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.14"
-    CURRENT_PROJECT_VERSION: "23"
+    MARKETING_VERSION: "0.1.15"
+    CURRENT_PROJECT_VERSION: "24"
     CODE_SIGN_STYLE: Automatic
 packages:
   Sparkle:
@@ -77,14 +77,17 @@ targets:
       - path: Knot/Quicklink.swift
       - path: Knot/QuicklinkStore.swift
       - path: Knot/CommandPanelKeyCommand.swift
+      - path: Knot/AnnotationOCRState.swift
       - path: Knot/AnnotationTextLayout.swift
       - path: Knot/AnnotationTextView.swift
+      - path: Knot/CaptureFrameBatch.swift
       - path: Knot/ShortcutValidation.swift
       - path: Knot/ShortcutRecorderView.swift
       - path: Knot/LauncherShortcutStore.swift
       - path: Knot/CaptureShortcutStore.swift
       - path: Knot/ClipboardShortcutStore.swift
       - path: Knot/WindowShortcutStore.swift
+      - path: Knot/KnotBarAssessmentSession.swift
       - path: Knot/KnotBarVisibilityPolicy.swift
       - path: Knot/KnotBarUpdateScheduler.swift
       - path: Knot/KnotBarMenuBarMonitor.swift
@@ -98,6 +101,7 @@ targets:
       - path: Knot/ClipboardHistoryStore.swift
       - path: Knot/ClipboardSettingsStore.swift
       - path: Knot/ClipboardMonitor.swift
+      - path: Knot/ClipboardPasteCoordinator.swift
       - path: Knot/PopClipboardService.swift
       - path: Knot/WindowManager.swift
       - path: Knot/WindowTargetResolver.swift
